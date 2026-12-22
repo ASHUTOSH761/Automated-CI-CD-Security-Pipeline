@@ -1,0 +1,79 @@
+name: Security Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    name: Scan and gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare report folders
+        run: mkdir -p out/zap && chmod -R 777 out
+
+      - name: Build image
+        run: docker build -t sample-app:${{ github.sha }} .
+
+      - name: Secret detection (Gitleaks)
+        if: always()
+        run: |
+          docker run --rm -v "$PWD:/src" \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git /src --redact --exit-code 0 \
+            --report-format json --report-path /src/out/gitleaks.json
+
+      - name: SAST (Semgrep)
+        if: always()
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.170.0 \
+            semgrep scan --metrics=off \
+            --config p/python --config p/flask --config scans/semgrep/rules.yml \
+            --json --output out/semgrep.json application/
+
+      - name: Dependency scan (Trivy)
+        if: always()
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/out:/out" \
+            aquasec/trivy:0.69.3 image --scanners vuln --ignore-unfixed \
+            --format json --output /out/trivy.json sample-app:${{ github.sha }}
+
+      - name: DAST (OWASP ZAP)
+        if: always()
+        run: |
+          docker run -d --name app -p 5000:5000 sample-app:${{ github.sha }}
+          curl --retry 15 --retry-delay 2 --retry-all-errors -fsS http://localhost:5000/ > /dev/null
+          # ZAP's exit code is ignored here; the gate fails if the report is missing
+          docker run --rm --network host -v "$PWD/out/zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:2.17.0 zap-full-scan.py \
+            -t http://localhost:5000 -m 2 -I -J zap.json -r zap.html || true
+
+      - name: Security gate
+        if: always()
+        run: python3 scripts/security_gate.py out
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: security-reports
+          path: out/
+
+  deploy:
+    name: Deploy (simulated)
+    needs: security
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Security gate passed. Deploying..."

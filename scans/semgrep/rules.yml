@@ -1,0 +1,6 @@
+rules:
+  - id: flask-sql-fstring
+    languages: [python]
+    severity: ERROR
+    message: SQL query built with an f-string. Use a parameterised query.
+    pattern-regex: f["'](SELECT|INSERT|UPDATE|DELETE)\b[^\n]*\{
