@@ -47,4 +47,4 @@ GitHub Actions are pinned to commit SHAs. Scanner images are pinned by version t
 ## The course
 I completed the **TryHackMe DevSecOps learning path** on 21 December 2026 (26 hours 45 minutes). The path covers CI/CD pipeline security, Infrastructure as Code security, containerisation security and DevSecOps frameworks. This project lets me practise the pipeline and container topics.
 
-
+![TryHackMe DevSecOps certificate of Ashutosh Kumar Ray](certificates/TryHackMe-DevSecOps.png)
