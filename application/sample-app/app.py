@@ -1,12 +1,14 @@
-"""Deliberately vulnerable demo app. Never deploy this to a public server."""
+"""Demo app with the planted vulnerabilities fixed."""
+import os
 import sqlite3
 
 from flask import Flask, request
+from markupsafe import escape
 
 app = Flask(__name__)
 
-# VULNERABILITY 1: hardcoded secret (fake value, for Gitleaks to find)
-API_KEY = "kxxoYQDsrZamfnNJHG0gVkU8f4eSl62w"
+# The secret now comes from the environment
+API_KEY = os.environ.get("API_KEY")
 
 
 def get_db():
@@ -24,17 +26,16 @@ def home():
 @app.route("/user")
 def user():
     user_id = request.args.get("id", "1")
-    # VULNERABILITY 2: SQL injection
-    query = f"SELECT name FROM users WHERE id = {user_id}"
-    rows = get_db().execute(query).fetchall()
+    # Parameterised query: input is treated as data, not SQL
+    rows = get_db().execute("SELECT name FROM users WHERE id = ?", (user_id,)).fetchall()
     return {"users": [r[0] for r in rows]}
 
 
 @app.route("/search")
 def search():
-    # VULNERABILITY 3: reflected cross-site scripting
+    # Escape user input before putting it in HTML
     q = request.args.get("q", "")
-    return f"<p>Results for {q}</p>"
+    return f"<p>Results for {escape(q)}</p>"
 
 
 if __name__ == "__main__":
