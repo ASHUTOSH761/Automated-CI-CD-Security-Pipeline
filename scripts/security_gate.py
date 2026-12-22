@@ -25,10 +25,23 @@ def trivy(data):
             yield v["Severity"] == "CRITICAL", v["Severity"], v["VulnerabilityID"], v["PkgName"]
 
 
+# Reviewed false positive: ZAP rule 43 on /search?q=. It sends the page name
+# "search" as input; the page echoes it, so the response differs from a random
+# value. No file is read or included (ZAP evidence is empty).
+def accepted(alert, instance):
+    return (
+        alert["pluginid"] == "43"
+        and instance["uri"].startswith("http://localhost:5000/search?")
+        and instance["param"] == "q"
+        and instance["attack"] == "search"
+    )
+
+
 def zap(data):
     for site in data["site"]:
         for a in site["alerts"]:
-            yield a["riskcode"] == "3", a["riskdesc"], a["alert"], site["@name"]
+            blocking = a["riskcode"] == "3" and not all(accepted(a, i) for i in a["instances"])
+            yield blocking, a["riskdesc"], a["alert"], site["@name"]
 
 
 SCANNERS = {
