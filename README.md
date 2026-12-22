@@ -7,6 +7,8 @@ A DevSecOps project by **Ashutosh Kumar Ray**. A GitHub Actions pipeline scans a
 > ⚠️ The sample app is deliberately vulnerable. Do not expose it to the internet. The API key in it is fake.
 
 ## The project
+## Results
+The first run was blocked with 8 blocking findings. After fixing the code and dependency and reviewing one ZAP false positive, the pipeline passed. The planted vulnerabilities described below are fixed on `main`; see the commit history for the vulnerable version.
 
 | Stage | Tool | Blocks on |
 |---|---|---|
